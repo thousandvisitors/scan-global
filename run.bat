@@ -21,7 +21,8 @@ if "%1"=="" (
     echo   ScanGlobal - CDN绕过 & 真实IP探测
     echo ========================================
     echo.
-    echo   用法: run.bat ^<域名^>
+    echo   用法: run.bat ^<网址或域名^>
+    echo   示例: run.bat https://example.com/path
     echo   示例: run.bat example.com
     echo.
     pause

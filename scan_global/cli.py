@@ -7,6 +7,7 @@ ScanGlobal CLI 入口
 import sys
 import os
 import asyncio
+from urllib.parse import urlparse
 
 # 项目根目录加入 sys.path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15,8 +16,38 @@ import click
 from scan_global.engine import ScanGlobalEngine
 
 
-@click.command()
-@click.argument("domain", required=True)
+def extract_domain(raw: str) -> str:
+    """从任意 URL 中提取纯域名。
+
+    支持:
+      https://www.example.com/path?q=1  → example.com
+      http://example.com:8080           → example.com
+      www.example.com                   → example.com
+      example.com                       → example.com
+    """
+    raw = raw.strip()
+    if "://" not in raw:
+        raw = "https://" + raw
+    parsed = urlparse(raw)
+    hostname = parsed.hostname or parsed.path.split("/")[0]
+    hostname = hostname.lower()
+    if hostname.startswith("www."):
+        hostname = hostname[4:]
+    return hostname
+
+
+def _run_scan(domain: str, output_dir: str, no_export: bool):
+    """执行扫描的公共入口"""
+    engine = ScanGlobalEngine(
+        domain=domain,
+        export=not no_export,
+        output_dir=output_dir,
+    )
+    asyncio.run(engine.run())
+
+
+@click.group(invoke_without_command=True)
+@click.argument("url", required=False)
 @click.option(
     "-o", "--output-dir",
     default="data",
@@ -33,36 +64,58 @@ from scan_global.engine import ScanGlobalEngine
     is_flag=True,
     help="显示版本号"
 )
-def main(domain: str, output_dir: str, no_export: bool, version: bool):
+@click.pass_context
+def main(ctx, url, output_dir, no_export, version):
     """
     ScanGlobal - CDN 绕过 & 真实 IP 探测工具
 
-    DOMAIN: 目标域名，如 example.com
+    \b
+    用法:
+      scan_global <网址或域名>      直接扫描目标
+      scan_global start             交互式启动（提示输入网址）
+      scan_global --help            查看帮助
 
-    \\b
+    \b
     示例:
-      scan-global example.com
-      scan-global mydomain.com -o ./results
-      scan-global --help
+      scan_global https://example.com/path
+      scan_global example.com
+      scan_global start
     """
     if version:
         from scan_global import __version__
         click.echo(f"ScanGlobal v{__version__}")
-        return
+        ctx.exit()
 
-    # 移除协议前缀
-    domain = domain.strip().lower()
-    for prefix in ("https://", "http://", "www."):
-        if domain.startswith(prefix):
-            domain = domain[len(prefix):]
+    # 存储选项到 context 供子命令使用
+    ctx.ensure_object(dict)
+    ctx.obj["output_dir"] = output_dir
+    ctx.obj["no_export"] = no_export
 
-    engine = ScanGlobalEngine(
-        domain=domain,
-        export=not no_export,
-        output_dir=output_dir,
+    # 没有子命令时
+    if ctx.invoked_subcommand is None:
+        if url is None:
+            # 无参数 → 显示帮助
+            click.echo(ctx.get_help())
+        elif url in main.commands:
+            # 参数恰好是子命令名（如 "start"）→ 转交给子命令执行
+            ctx.invoke(main.commands[url])
+        else:
+            # 正常 URL → 直接扫描
+            _run_scan(extract_domain(url), output_dir, no_export)
+
+
+@main.command()
+@click.pass_context
+def start(ctx):
+    """交互式启动 - 输入任意网址即可扫描"""
+    url = click.prompt("\n请输入目标网址", type=str)
+    domain = extract_domain(url)
+    click.echo()
+    _run_scan(
+        domain,
+        ctx.obj["output_dir"],
+        ctx.obj["no_export"],
     )
-
-    asyncio.run(engine.run())
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ setup(
     entry_points={
         "console_scripts": [
             "scan-global=scan_global.cli:main",
+            "scan_global=scan_global.cli:main",
         ],
     },
     python_requires=">=3.9",
