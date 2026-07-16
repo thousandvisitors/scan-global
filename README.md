@@ -12,31 +12,42 @@
 | 📧 **MX/SPF 邮件记录** | 邮件服务器无法过 CDN，MX 和 SPF 直指源 IP | ⭐⭐⭐⭐ |
 | 🔐 **IPv6 解析** | IPv6 地址常被运维遗忘，未接入 CDN | ⭐⭐⭐ |
 
+## 安装
+
+```bash
+# 1. 安装依赖
+pip install -r requirements.txt
+
+# 2. 注册全局命令（推荐，之后在任意 CMD 窗口都能用）
+pip install -e .
+```
+
+安装后即可在**任意目录**使用 `scan_global` 命令。
+
 ## 快速开始
 
-### 1. 安装依赖
+支持**任意网址格式**，自动提取域名：
 
 ```bash
-pip install -r requirements.txt
+# 直接扫描（网址 / 域名均可）
+scan_global https://www.baidu.com/s?wd=test
+scan_global http://example.com:8080/admin
+scan_global example.com
+
+# 交互式启动（提示输入网址）
+scan_global start
+
+# Python 模块方式
+python -m scan_global https://example.com/path
+
+# Windows 一键脚本
+run.bat https://example.com
 ```
 
-### 2. 运行扫描
+### 指定输出目录
 
 ```bash
-# 方式一：Python 模块
-python -m scan_global example.com
-
-# 方式二：CLI 入口
-python scan_global/cli.py example.com
-
-# 方式三：Windows 一键脚本
-run.bat example.com
-```
-
-### 3. 指定输出目录
-
-```bash
-python -m scan_global example.com -o ./my_results
+scan_global example.com -o ./my_results
 ```
 
 ## 输出示例
